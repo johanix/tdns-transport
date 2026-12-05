@@ -10,11 +10,12 @@ import (
 	"testing"
 
 	tdns "github.com/johanix/tdns/v2"
+	imrcore "github.com/johanix/tdns/v2/imr"
 )
 
 func TestDiscoveryLookupsRequireValidationWhenTheImrDoes(t *testing.T) {
-	strict := &Imr{Imr: &tdns.Imr{RequireDnssecValidation: true}}
-	lax := &Imr{Imr: &tdns.Imr{}}
+	strict := &Imr{Imr: &tdns.Imr{Imr: &imrcore.Imr{RequireDnssecValidation: true}}}
+	lax := &Imr{Imr: &tdns.Imr{Imr: &imrcore.Imr{}}}
 	validated := &tdns.ImrResponse{Validated: true}
 	insecure := &tdns.ImrResponse{Validated: false}
 

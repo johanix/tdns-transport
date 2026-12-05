@@ -80,7 +80,7 @@ func (imr *Imr) discoveryQuery(ctx context.Context, qname string, qtype uint16, 
 		l.Failure, l.Detail = f, detail
 		return nil, l, &lookupError{lookup: l}
 	}
-	resp, err := imr.ImrQuery(ctx, qname, qtype, dns.ClassINET, nil)
+	resp, err := imr.ImrQuery(ctx, qname, qtype, dns.ClassINET)
 	if err != nil {
 		msg := ""
 		if resp != nil {
@@ -350,7 +350,7 @@ func (imr *Imr) lookupTLSA(ctx context.Context, owner string, fresh bool) (tlsaA
 	if fresh {
 		resp, err = imr.ImrQueryFresh(ctx, owner, dns.TypeTLSA, dns.ClassINET)
 	} else {
-		resp, err = imr.ImrQuery(ctx, owner, dns.TypeTLSA, dns.ClassINET, nil)
+		resp, err = imr.ImrQuery(ctx, owner, dns.TypeTLSA, dns.ClassINET)
 	}
 	if err != nil {
 		return tlsaAnswer{}, fmt.Errorf("TLSA query for %s failed: %w", owner, err)
