@@ -21,6 +21,7 @@ import (
 	tdns "github.com/johanix/tdns/v2"
 	"github.com/johanix/tdns/v2/cache"
 	"github.com/johanix/tdns/v2/core"
+	imrcore "github.com/johanix/tdns/v2/imr"
 	"github.com/miekg/dns"
 )
 
@@ -32,10 +33,10 @@ const dnssecPeer = "agent.example."
 // every lookup is a cache hit.
 func cachedPeerImr(t *testing.T, require bool, state cache.ValidationState, ttl uint32) *Imr {
 	t.Helper()
-	imr := &tdns.Imr{
+	imr := &tdns.Imr{Imr: &imrcore.Imr{
 		Cache:                   cache.NewRRsetCache(log.New(os.Stderr, "test ", log.LstdFlags), false, false),
 		RequireDnssecValidation: require,
-	}
+	}}
 	for _, s := range []string{
 		"_https._tcp." + dnssecPeer + " IN URI 10 1 \"https://api.agent.example.:8443/api\"",
 		"api." + dnssecPeer + " IN SVCB 1 . ipv4hint=192.0.2.10",
