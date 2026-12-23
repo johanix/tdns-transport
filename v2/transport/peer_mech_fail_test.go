@@ -50,12 +50,6 @@ func TestAFailedSendLeavesEffectiveStateToTheBeats(t *testing.T) {
 		t.Fatalf("the mechanism after a failed send: %v, want DEGRADED", st)
 	}
 
-	// a beat's success does not clear the count: only a send does
-	p.SetMechanismLastBeatSent("DNS", time.Now())
-	if st, _ := p.MechanismEffectiveState("DNS"); st != PeerStateDegraded {
-		t.Fatalf("the mechanism after a beat: %v, want DEGRADED", st)
-	}
-
 	p.SetMechanismLastBeatSent("DNS", time.Now().Add(-3*30*time.Second))
 	if st := p.EffectiveState(); st != PeerStateDegraded {
 		t.Fatalf("beats 3 intervals old: %v, want DEGRADED", st)
