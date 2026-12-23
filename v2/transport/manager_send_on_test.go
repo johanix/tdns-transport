@@ -219,6 +219,48 @@ func TestSendOnCountsAFailureToDeliver(t *testing.T) {
 	}
 }
 
+// A beat that gets through clears the failed sends of the mechanism it went on,
+// and no other's; one that the peer does not take clears nothing.
+func TestABeatClearsTheFailedSendsOfItsOwnMechanism(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tm, rcv, dnsRcv, peer := sendOnRig(t)
+	beat := func(tr Transport, taken bool) {
+		t.Helper()
+		resp, err := tr.Beat(ctx, peer, &BeatRequest{SenderID: "a.example.", Timestamp: time.Now(), Sequence: 1})
+		if got := err == nil && resp != nil && resp.Ack; got != taken {
+			t.Errorf("a beat over %s: %+v, %v; want it taken %v", tr.Name(), resp, err, taken)
+		}
+	}
+	want := func(what string, api, dns PeerState) {
+		t.Helper()
+		gotAPI, _ := peer.MechanismEffectiveState(MechanismAPI)
+		gotDNS, _ := peer.MechanismEffectiveState(MechanismDNS)
+		if gotAPI != api || gotDNS != dns {
+			t.Errorf("%s: API %v, DNS %v; want %v and %v", what, gotAPI, gotDNS, api, dns)
+		}
+	}
+	for _, m := range []string{MechanismAPI, MechanismDNS} {
+		peer.SetMechanismState(m, PeerStateOperational, "beat ok")
+		peer.SetMechanismLastBeatSent(m, time.Now())
+		peer.RecordMechanismFailure(m)
+	}
+	want("a send failed on each", PeerStateDegraded, PeerStateDegraded)
+
+	dnsRcv.setConfirm(false)
+	rcv.setRefuse(true)
+	beat(tm.DNSTransport, false)
+	beat(tm.APITransport, false)
+	want("beats that are not taken", PeerStateDegraded, PeerStateDegraded)
+
+	dnsRcv.setConfirm(true)
+	rcv.setRefuse(false)
+	beat(tm.DNSTransport, true)
+	want("a beat over DNS", PeerStateDegraded, PeerStateOperational)
+	beat(tm.APITransport, true)
+	want("a beat over the API", PeerStateOperational, PeerStateOperational)
+}
+
 // A mechanism that does not reach the peer is no fallback: an API endpoint
 // with no TLSA to check the peer's certificate against is not tried when
 // DNS fails, and DNS's failure is counted.

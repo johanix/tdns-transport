@@ -670,10 +670,10 @@ func (p *Peer) MechanismEffectiveState(name string) (PeerState, bool) {
 		return PeerState(0), false
 	}
 	st := p.decayedMechanismState(m)
-	// A failed outbound send on this mechanism (RecordMechanismFailure)
-	// makes it at least DEGRADED even when beats still succeed: a
-	// confirmation that always falls back is a one-way pair (tdns-mp
-	// #236). Interrupted from silence stays Interrupted.
+	// An outbound send that failed on this mechanism (RecordMechanismFailure)
+	// makes it at least DEGRADED until a send or a beat on the same mechanism
+	// succeeds. A confirmation that always falls back shows again at each
+	// failure (tdns-mp #236). Interrupted from silence stays Interrupted.
 	if m.ConsecutiveFails > 0 && st == PeerStateOperational {
 		return PeerStateDegraded, true
 	}
@@ -954,6 +954,8 @@ func (p *Peer) recordBeatSent() {
 // recordMechanismBeatSent records a successfully-sent beat on the named
 // mechanism ("API"/"DNS"): it bumps the per-mechanism BeatSequence and
 // LastBeatSent and the top-level aggregate, and counts the send in Stats.
+// The beat is a message that got through, and beats are what tests the
+// mechanism, so it clears that mechanism's failures, and no other's.
 // Called by the transport's own Beat() success path so BeatSequence/Stats
 // are maintained transport-internally (no MP write-back required).
 func (p *Peer) recordMechanismBeatSent(name string) {
@@ -969,6 +971,7 @@ func (p *Peer) recordMechanismBeatSent(name string) {
 	}
 	m.LastBeatSent = now
 	m.BeatSequence++
+	m.ConsecutiveFails = 0
 	p.LastBeatSent = now
 	p.BeatSequence++
 	p.mu.Unlock()
@@ -992,10 +995,9 @@ func (p *Peer) recordFailure() {
 
 // RecordMechanismFailure counts a failed outbound send on the named
 // mechanism. ConsecutiveFails rises; MechanismEffectiveState then reads
-// at least DEGRADED while fails remain, so a one-way pair shows in the
-// per-mechanism reading. EffectiveState does not read the count (tdns-mp
-// #337). A recipient's Answered refusal is not a send failure (tdns-mp
-// #236, tdns-transport #36).
+// at least DEGRADED until a send or a beat on that mechanism succeeds.
+// EffectiveState does not read the count (tdns-mp #337). A recipient's
+// Answered refusal is not a send failure (tdns-mp #236, tdns-transport #36).
 func (p *Peer) RecordMechanismFailure(name string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
