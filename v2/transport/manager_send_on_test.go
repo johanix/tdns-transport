@@ -225,8 +225,12 @@ func TestABeatClearsTheFailedSendsOfItsOwnMechanism(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tm, rcv, dnsRcv, peer := sendOnRig(t)
-	beat := func(tr Transport) {
-		_, _ = tr.Beat(ctx, peer, &BeatRequest{SenderID: "a.example.", Timestamp: time.Now(), Sequence: 1})
+	beat := func(tr Transport, taken bool) {
+		t.Helper()
+		resp, err := tr.Beat(ctx, peer, &BeatRequest{SenderID: "a.example.", Timestamp: time.Now(), Sequence: 1})
+		if got := err == nil && resp != nil && resp.Ack; got != taken {
+			t.Errorf("a beat over %s: %+v, %v; want it taken %v", tr.Name(), resp, err, taken)
+		}
 	}
 	want := func(what string, api, dns PeerState) {
 		t.Helper()
@@ -245,15 +249,15 @@ func TestABeatClearsTheFailedSendsOfItsOwnMechanism(t *testing.T) {
 
 	dnsRcv.setConfirm(false)
 	rcv.setRefuse(true)
-	beat(tm.DNSTransport)
-	beat(tm.APITransport)
+	beat(tm.DNSTransport, false)
+	beat(tm.APITransport, false)
 	want("beats that are not taken", PeerStateDegraded, PeerStateDegraded)
 
 	dnsRcv.setConfirm(true)
 	rcv.setRefuse(false)
-	beat(tm.DNSTransport)
+	beat(tm.DNSTransport, true)
 	want("a beat over DNS", PeerStateDegraded, PeerStateOperational)
-	beat(tm.APITransport)
+	beat(tm.APITransport, true)
 	want("a beat over the API", PeerStateOperational, PeerStateOperational)
 }
 
